@@ -1,5 +1,7 @@
 # SeatSure
 
+[![CI](https://github.com/pranavahvarun/seatsure/actions/workflows/ci.yml/badge.svg)](https://github.com/pranavahvarun/seatsure/actions/workflows/ci.yml)
+
 A high-concurrency seat booking service: thousands of users try to book the same seats at once, and SeatSure guarantees **no overselling**, **no double booking on retries**, and **automatic release of abandoned holds**.
 
 **Stack:** Java 21 · Spring Boot 3 · PostgreSQL 16 · Redis · Kafka (Redpanda) · Flyway · Docker Compose · GitHub Actions · Terraform · AWS

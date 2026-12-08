@@ -1,0 +1,60 @@
+# Runs every test (unit + integration) on each push and pull request.
+# GitHub's Ubuntu runners have Docker, so Testcontainers starts real
+# Postgres, Redis and Redpanda exactly like on your laptop.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  booking-api:
+    name: booking-api (21 tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven                     # reuse downloaded jars between runs
+
+      - name: Build and test
+        run: chmod +x mvnw && ./mvnw -B -ntp verify
+
+      - name: Upload test reports (only if something failed)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: booking-api-test-reports
+          path: target/surefire-reports/
+
+  notification-worker:
+    name: notification-worker (2 tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: notification-worker
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: notification-worker/pom.xml
+
+      - name: Build and test
+        run: chmod +x mvnw && ./mvnw -B -ntp verify
+
+      - name: Upload test reports (only if something failed)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: worker-test-reports
+          path: notification-worker/target/surefire-reports/
