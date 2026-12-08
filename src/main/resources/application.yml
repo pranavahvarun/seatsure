@@ -27,3 +27,8 @@ management:
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+seatsure:
+  hold:
+    ttl: 5m                    # how long seats stay held while the user pays
+    expiry-interval-ms: 5000   # how often the expiry job runs
