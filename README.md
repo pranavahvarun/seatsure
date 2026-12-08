@@ -73,11 +73,12 @@ Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 
 ## Progress
 
-- [x] Week 1 · Step 1: project skeleton, schema (Flyway), demo event with 500 seats, seat map API
-- [x] Step 2: seat holds (atomic conditional update), release, expiry job
-- [x] Step 3: confirm booking with idempotency key + outbox event
-- [x] Step 4: Testcontainers integration tests: 1,000 concurrent requests, 0 oversells; 50 parallel retries, 1 booking
-- [x] Week 2 · Step 5: Redis token-bucket rate limiter + seat-map cache
-- [x] Week 2 · Step 6: outbox relay → Kafka (Redpanda) → notification worker (dedup + dead-letter topic)
-- [ ] Week 3: GitHub Actions CI/CD, Terraform → AWS, metrics + Grafana
-- [ ] Week 4: k6 load tests, locking strategy comparison, failure drills
+- [x] Seat map API, Flyway schema, seeded demo event (500 seats)
+- [x] Seat holds: atomic conditional update, cancel, scheduled expiry
+- [x] Idempotent booking confirmation with a transactional outbox
+- [x] Testcontainers integration tests: 1,000 concurrent requests, 0 oversells; 50 parallel retries, 1 booking
+- [x] Redis token-bucket rate limiter and seat-map cache
+- [x] Outbox relay to Kafka (Redpanda), notification worker with dedup and a dead-letter topic
+- [x] CI on GitHub Actions
+- [ ] Docker images, Terraform on AWS, Prometheus and Grafana
+- [ ] k6 load tests, locking strategy comparison, failure drills

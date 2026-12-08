@@ -45,7 +45,7 @@ CREATE TABLE booking (
     created_at       TIMESTAMPTZ   NOT NULL DEFAULT now()
 );
 
--- Outbox: events written in the same transaction as the booking, published to Kafka later (Week 2)
+-- Outbox: events written in the same transaction as the booking, published to Kafka later
 CREATE TABLE outbox (
     id            UUID         PRIMARY KEY DEFAULT gen_random_uuid(),
     aggregate_id  VARCHAR(64)  NOT NULL,

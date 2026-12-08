@@ -10,7 +10,7 @@ learning/
 Thumbs.db
 *.log
 .env
-# Terraform (Week 3)
+# Terraform
 .terraform/
 *.tfstate
 *.tfstate.*

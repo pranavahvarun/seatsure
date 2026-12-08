@@ -10,13 +10,13 @@ on:
 
 jobs:
   booking-api:
-    name: booking-api (21 tests)
+    name: booking-api
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -27,22 +27,22 @@ jobs:
 
       - name: Upload test reports (only if something failed)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: booking-api-test-reports
           path: target/surefire-reports/
 
   notification-worker:
-    name: notification-worker (2 tests)
+    name: notification-worker
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
       run:
         working-directory: notification-worker
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -54,7 +54,7 @@ jobs:
 
       - name: Upload test reports (only if something failed)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: worker-test-reports
           path: notification-worker/target/surefire-reports/

@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * A message waiting to be sent to Kafka. It is written in the SAME transaction as the booking,
- * so either both exist or neither does. A relay (Week 2) publishes it and sets published_at.
+ * so either both exist or neither does. A relay publishes it and sets published_at.
  */
 @Entity
 @Table(name = "outbox")
