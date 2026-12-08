@@ -33,6 +33,16 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
                         @Param("seatIds") Collection<Long> seatIds,
                         @Param("holdId") UUID holdId);
 
+    /** Payment succeeded: the hold's seats become permanently BOOKED. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = """
+            UPDATE seat
+               SET status = 'BOOKED', version = version + 1
+             WHERE hold_id = :holdId
+               AND status = 'HELD'
+            """, nativeQuery = true)
+    int markBooked(@Param("holdId") UUID holdId);
+
     /** Put every seat of these holds back on sale. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = """

@@ -41,6 +41,7 @@ public class Hold {
 
     public boolean isExpired() { return OffsetDateTime.now().isAfter(expiresAt); }
     public void cancel() { this.status = HoldStatus.CANCELLED; }
+    public void confirm() { this.status = HoldStatus.CONFIRMED; }
 
     public UUID getId() { return id; }
     public Long getEventId() { return eventId; }
