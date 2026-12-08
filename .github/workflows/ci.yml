@@ -58,3 +58,14 @@ jobs:
         with:
           name: worker-test-reports
           path: notification-worker/target/surefire-reports/
+
+  docker-images:
+    name: docker images
+    runs-on: ubuntu-latest
+    needs: [booking-api, notification-worker]   # only build images if all tests passed
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build booking-api image
+        run: docker build -t seatsure/booking-api .
+      - name: Build notification-worker image
+        run: docker build -t seatsure/notification-worker notification-worker

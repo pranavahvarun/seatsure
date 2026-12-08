@@ -1,0 +1,9 @@
+target/
+.idea/
+*.iml
+.git/
+.github/
+learning/
+docs/
+notification-worker/
+**/*.log

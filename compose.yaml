@@ -1,4 +1,7 @@
-# SeatSure local stack.  Start: docker compose up -d   Stop: docker compose down   Wipe data: docker compose down -v
+# SeatSure local stack.
+#   Infrastructure only (run the apps from IntelliJ):  docker compose up -d
+#   Everything, apps included:                          docker compose --profile app up -d --build
+#   Stop: docker compose --profile app down             Wipe data: add -v
 services:
   postgres:
     image: postgres:16
@@ -43,6 +46,41 @@ services:
       test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
       interval: 5s
       retries: 20
+
+  # ---- the two apps (only started with --profile app) ----
+  booking-api:
+    build: .
+    image: seatsure/booking-api
+    container_name: seatsure-booking-api
+    profiles: ["app"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/seatsure
+      REDIS_HOST: redis
+      KAFKA_BOOTSTRAP: redpanda:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+    mem_limit: 512m
+    restart: unless-stopped
+
+  notification-worker:
+    build: ./notification-worker
+    image: seatsure/notification-worker
+    container_name: seatsure-notification-worker
+    profiles: ["app"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/seatsure
+      KAFKA_BOOTSTRAP: redpanda:9092
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+    mem_limit: 384m
+    restart: unless-stopped
 
 volumes:
   pgdata:
