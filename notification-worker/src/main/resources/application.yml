@@ -18,6 +18,8 @@ spring:
     consumer:
       group-id: notification-worker
       auto-offset-reset: earliest   # a brand-new worker starts from the beginning of the topic
+      properties:
+        allow.auto.create.topics: false   # topics come from KafkaTopics, never from a consumer
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     producer:                       # used only to send poison messages to the dead-letter topic
