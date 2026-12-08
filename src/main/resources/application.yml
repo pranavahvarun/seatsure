@@ -14,6 +14,15 @@ spring:
       ddl-auto: validate        # Flyway owns the schema; Hibernate only checks it
   flyway:
     enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:19092}
+    producer:
+      acks: all                  # broker confirms the write before we mark the outbox row as sent
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true # no duplicates caused by producer retries
+        max.block.ms: 5000       # if Kafka is down, fail fast; the relay simply retries later
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -47,3 +56,7 @@ seatsure:
     refill-per-second: 5       # then 5 requests/second sustained
   seat-map:
     cache-ttl: 1s              # seat map may be up to 1 s stale (holds are always checked in Postgres)
+  outbox:
+    topic: booking-events
+    relay-interval-ms: 500     # how often unpublished outbox rows are sent to Kafka
+    batch-size: 100

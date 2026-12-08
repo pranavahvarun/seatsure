@@ -11,8 +11,9 @@ A high-concurrency seat booking service: thousands of users try to book the same
 Requirements: JDK 21, Docker Desktop.
 
 ```bash
-docker compose up -d          # Postgres (port 5433) + Redis (6379)
-# run SeatSureApplication from your IDE, or: mvn spring-boot:run
+docker compose up -d          # Postgres (5433), Redis (6379), Redpanda/Kafka (19092)
+# booking API (port 8080):   run SeatSureApplication, or: mvn spring-boot:run
+# notification worker (8081): run NotificationWorkerApplication in notification-worker/
 ```
 
 - API docs (Swagger UI): http://localhost:8080/swagger-ui.html
@@ -39,9 +40,19 @@ Confirming is **idempotent**: the `Idempotency-Key` header is stored with a `UNI
 - **Rate limiting:** a per-user token bucket (burst 10, refill 5/s) runs as an atomic Lua script, so the limit holds across every app instance. Over the limit → `429` with `Retry-After`.
 - **Seat-map cache:** cache-aside with a 1 s TTL. A stale map can't cause an oversell, because holds always go through the atomic update in Postgres.
 
+**Events (outbox → Kafka → worker):** the booking transaction writes a `BookingConfirmed` row to the `outbox` table. A relay polls it every 500 ms (`FOR UPDATE SKIP LOCKED`), publishes to the `booking-events` topic (key = bookingId, `acks=all`, idempotent producer), waits for the broker's ack, and only then marks the row as sent. If Kafka is down, events wait safely in Postgres and go out when it recovers; the `seatsure.outbox.pending` gauge shows the backlog.
+
+The separate **notification-worker** service consumes the topic. Delivery is at-least-once, so the worker records each `eventId` in its own `processed_event` table (primary key) **in the same transaction** as the notification. A duplicate is detected and skipped. A message that keeps failing is retried, then moved to `booking-events-dlt` (dead-letter topic), so one bad message can't block the rest.
+
+```
+booking-api ──(same DB transaction)──► outbox table ──relay──► Kafka: booking-events ──► notification-worker
+                                                                                          │ dedup by eventId
+                                                                                          └► booking-events-dlt (poison messages)
+```
+
 ## Proven by tests
 
-14 automated tests run against a **real PostgreSQL 16** started in Docker by Testcontainers (`src/test`). Concurrency tests release all threads at the same instant through a starting gate:
+Integration tests run against a **real PostgreSQL 16, Redis 7 and Redpanda (Kafka)** started in Docker by Testcontainers (`src/test`). Concurrency tests release all threads at the same instant through a starting gate:
 
 | Scenario | Result |
 |---|---|
@@ -50,6 +61,11 @@ Confirming is **idempotent**: the `Idempotency-Key` header is stored with a `UNI
 | 150 overlapping 2-seat holds | 13 complete holds, **0 partial** (all-or-nothing) |
 | **50 parallel retries** of one checkout with the same `Idempotency-Key` | **1 booking, 1 outbox event, 49 replays** |
 | 20 parallel confirms of one hold with different keys | 1 booking, 19 conflicts |
+| Burst of 20 requests from one user | 10 allowed, 10 rejected with `429` |
+| 1,000 seat-map reads | 2 Postgres queries, the rest from the Redis cache |
+| Confirmed booking | published to Kafka by the outbox relay, row marked sent |
+| Same Kafka event delivered 3× to the worker | **1 notification** |
+| Malformed message on the topic | retried → dead-letter topic; later messages still processed |
 
 Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 
@@ -60,6 +76,6 @@ Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 - [x] Step 3: confirm booking with idempotency key + outbox event
 - [x] Step 4: Testcontainers integration tests: 1,000 concurrent requests, 0 oversells; 50 parallel retries, 1 booking
 - [x] Week 2 · Step 5: Redis token-bucket rate limiter + seat-map cache
-- [ ] Week 2 · Step 6: outbox relay → Kafka (Redpanda) → notification worker
+- [x] Week 2 · Step 6: outbox relay → Kafka (Redpanda) → notification worker (dedup + dead-letter topic)
 - [ ] Week 3: GitHub Actions CI/CD, Terraform → AWS, metrics + Grafana
 - [ ] Week 4: k6 load tests, locking strategy comparison, failure drills

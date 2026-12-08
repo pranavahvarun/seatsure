@@ -1,0 +1,37 @@
+server:
+  port: 8081                        # booking-api uses 8080
+
+spring:
+  application:
+    name: notification-worker
+  datasource:                       # same Postgres server, its OWN schema (notifications)
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/seatsure}
+    username: ${DB_USER:seatsure}
+    password: ${DB_PASSWORD:seatsure}
+    hikari:
+      schema: notifications         # every connection uses the notifications schema by default
+  flyway:
+    schemas: notifications
+    default-schema: notifications
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:19092}
+    consumer:
+      group-id: notification-worker
+      auto-offset-reset: earliest   # a brand-new worker starts from the beginning of the topic
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:                       # used only to send poison messages to the dead-letter topic
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+
+worker:
+  topic: booking-events
+  retry:
+    attempts: 3                     # a failing message is retried 3 times...
+    backoff-ms: 500                 # ...0.5 s apart, then moved to booking-events-dlt
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

@@ -1,0 +1,4 @@
+worker:
+  retry:
+    attempts: 2
+    backoff-ms: 200
