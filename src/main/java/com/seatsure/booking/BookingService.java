@@ -70,7 +70,7 @@ public class BookingService {
         if (hold.getStatus() == HoldStatus.CONFIRMED) {
             throw new ConflictException("this hold is already booked (use the original Idempotency-Key to fetch it)");
         }
-        if (hold.getStatus() != HoldStatus.ACTIVE || hold.isExpired()) {
+        if (hold.getStatus() != HoldStatus.ACTIVE || holds.isExpiredByDbClock(holdId)) {   // DB clock, never the app's
             throw new GoneException("hold has expired or was cancelled; please pick your seats again");
         }
 

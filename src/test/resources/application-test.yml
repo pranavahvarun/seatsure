@@ -4,6 +4,9 @@ seatsure:
   payment:
     min-latency-ms: 5
     max-latency-ms: 15
+  rate-limit:
+    capacity: 10
+    refill-per-second: 1          # slow refill so the 429 test is deterministic
 spring:
   datasource:
     hikari:

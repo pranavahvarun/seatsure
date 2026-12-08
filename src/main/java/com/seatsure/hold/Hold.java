@@ -39,7 +39,6 @@ public class Hold {
         this.createdAt = OffsetDateTime.now();
     }
 
-    public boolean isExpired() { return OffsetDateTime.now().isAfter(expiresAt); }
     public void cancel() { this.status = HoldStatus.CANCELLED; }
     public void confirm() { this.status = HoldStatus.CONFIRMED; }
 

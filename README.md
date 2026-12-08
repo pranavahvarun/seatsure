@@ -31,9 +31,13 @@ docker compose up -d          # Postgres (port 5433) + Redis (6379)
 | POST | `/holds/{holdId}/confirm` | pay and book (`X-User-Id` + `Idempotency-Key` headers) → 201; a retry with the same key → **200 with the same booking** |
 | GET | `/bookings/{bookingId}` | your booking |
 
-Holds are **all-or-nothing**: one atomic `UPDATE … WHERE status = 'AVAILABLE'` grabs the seats, and if fewer rows change than requested the whole transaction rolls back. A scheduled job releases expired holds every 5 s using `FOR UPDATE SKIP LOCKED`, so several app instances can run it safely.
+Holds are **all-or-nothing**: one atomic `UPDATE … WHERE status = 'AVAILABLE'` grabs the seats, and if fewer rows change than requested the whole transaction rolls back. A scheduled job releases expired holds every 5 s using `FOR UPDATE SKIP LOCKED`, so several app instances can run it safely. All expiry decisions (setting the timer, the expiry job, confirm) use the **database clock**, so app servers with drifting clocks can never disagree about whether a hold is still valid. A test caught exactly this bug when the app's and the database's clocks drifted apart.
 
 Confirming is **idempotent**: the `Idempotency-Key` header is stored with a `UNIQUE` constraint, the hold row is locked during checkout, and a retry returns the original booking instead of charging again. Payment is simulated (configurable latency and failure rate). The seat update, hold status, booking row and a `BookingConfirmed` **outbox** event are written in one transaction, ready to be published to Kafka.
+
+**Redis** does two jobs, and the app keeps working if Redis goes down (it fails open):
+- **Rate limiting:** a per-user token bucket (burst 10, refill 5/s) runs as an atomic Lua script, so the limit holds across every app instance. Over the limit → `429` with `Retry-After`.
+- **Seat-map cache:** cache-aside with a 1 s TTL. A stale map can't cause an oversell, because holds always go through the atomic update in Postgres.
 
 ## Proven by tests
 
@@ -55,6 +59,7 @@ Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 - [x] Step 2: seat holds (atomic conditional update), release, expiry job
 - [x] Step 3: confirm booking with idempotency key + outbox event
 - [x] Step 4: Testcontainers integration tests: 1,000 concurrent requests, 0 oversells; 50 parallel retries, 1 booking
-- [ ] Week 2: Redis rate limit + cache, outbox → Kafka → notification worker
+- [x] Week 2 · Step 5: Redis token-bucket rate limiter + seat-map cache
+- [ ] Week 2 · Step 6: outbox relay → Kafka (Redpanda) → notification worker
 - [ ] Week 3: GitHub Actions CI/CD, Terraform → AWS, metrics + Grafana
 - [ ] Week 4: k6 load tests, locking strategy comparison, failure drills

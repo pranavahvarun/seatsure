@@ -14,6 +14,11 @@ spring:
       ddl-auto: validate        # Flyway owns the schema; Hibernate only checks it
   flyway:
     enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 200ms            # fail fast: Redis is an optimisation, never a blocker
 
 server:
   port: 8080
@@ -36,3 +41,9 @@ seatsure:
     failure-rate: 0.0          # 0.0 = never fail; set e.g. 0.2 to simulate 20% declined payments
     min-latency-ms: 20         # simulated gateway delay
     max-latency-ms: 80
+  rate-limit:
+    enabled: true
+    capacity: 10               # burst: up to 10 requests at once per user
+    refill-per-second: 5       # then 5 requests/second sustained
+  seat-map:
+    cache-ttl: 1s              # seat map may be up to 1 s stale (holds are always checked in Postgres)

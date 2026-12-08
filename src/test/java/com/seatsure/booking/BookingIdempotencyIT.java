@@ -57,7 +57,7 @@ class BookingIdempotencyIT extends IntegrationTest {
     @DisplayName("Confirming an expired hold returns 410 Gone and books nothing")
     void expiredHold_isGone() {
         HoldResponse h = holds.createHold(EVENT_ID, "carol", List.of(40L));
-        jdbc.update("UPDATE hold SET expires_at = now() - interval '1 second' WHERE id = ?", h.holdId());
+        jdbc.update("UPDATE hold SET expires_at = now() - interval '1 minute' WHERE id = ?", h.holdId());
 
         assertThatThrownBy(() -> bookings.confirm(h.holdId(), "carol", "k1")).isInstanceOf(GoneException.class);
         assertThat(count("SELECT count(*) FROM booking")).isZero();

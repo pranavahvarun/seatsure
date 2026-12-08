@@ -32,6 +32,19 @@ public interface HoldRepository extends JpaRepository<Hold, UUID> {
             """, nativeQuery = true)
     List<UUID> lockExpiredHolds(@Param("batch") int batch);
 
+    /**
+     * Start the hold's timer using the DATABASE clock. Every expiry decision (the expiry job and
+     * confirm) also uses the database clock, so app servers with drifting clocks can't disagree.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "UPDATE hold SET expires_at = now() + make_interval(secs => :ttlSeconds) WHERE id = :id",
+            nativeQuery = true)
+    int startTimer(@Param("id") UUID id, @Param("ttlSeconds") double ttlSeconds);
+
+    /** true if the hold's time is up, judged by the database clock. */
+    @Query(value = "SELECT expires_at <= now() FROM hold WHERE id = :id", nativeQuery = true)
+    boolean isExpiredByDbClock(@Param("id") UUID id);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "UPDATE hold SET status = 'EXPIRED' WHERE id IN (:ids)", nativeQuery = true)
     int markExpired(@Param("ids") Collection<UUID> ids);

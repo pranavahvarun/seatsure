@@ -48,8 +48,10 @@ public class HoldService {
             throw new NotFoundException("one or more seats do not exist for event " + eventId);
         }
 
-        // 1) create the hold row (must exist first: seat.hold_id points to it)
+        // 1) create the hold row (must exist first: seat.hold_id points to it) and start its
+        //    timer on the database clock
         Hold hold = holds.saveAndFlush(new Hold(eventId, userId, OffsetDateTime.now().plus(holdTtl)));
+        holds.startTimer(hold.getId(), holdTtl.toMillis() / 1000.0);
 
         // 2) the atomic grab: only rows still AVAILABLE change
         int grabbed = seats.holdIfAvailable(eventId, seatIds, hold.getId());
@@ -59,7 +61,7 @@ public class HoldService {
         if (grabbed != seatIds.size()) {
             throw new ConflictException("some of those seats were just taken by someone else; please pick again");
         }
-        return toResponse(hold);
+        return toResponse(holds.findById(hold.getId()).orElseThrow());   // re-read: expiry set by the DB
     }
 
     @Transactional(readOnly = true)
