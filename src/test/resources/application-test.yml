@@ -11,6 +11,9 @@ spring:
   datasource:
     hikari:
       maximum-pool-size: 30       # enough connections for the concurrency tests
+  data:
+    redis:
+      timeout: 2s                 # CI machines are slower; 200 ms (prod) is too tight for test setup
 logging:
   level:
     org.hibernate.SQL: warn

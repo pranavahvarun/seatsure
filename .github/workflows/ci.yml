@@ -27,7 +27,7 @@ jobs:
 
       - name: Upload test reports (only if something failed)
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: booking-api-test-reports
           path: target/surefire-reports/
@@ -54,7 +54,7 @@ jobs:
 
       - name: Upload test reports (only if something failed)
         if: failure()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: worker-test-reports
           path: notification-worker/target/surefire-reports/
