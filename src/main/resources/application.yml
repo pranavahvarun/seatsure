@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: seatsure
+  datasource:
+    # ${VAR:default} = use the environment variable if set (Docker/AWS), else the local default
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/seatsure}
+    username: ${DB_USER:seatsure}
+    password: ${DB_PASSWORD:seatsure}
+    hikari:
+      maximum-pool-size: 10
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate        # Flyway owns the schema; Hibernate only checks it
+  flyway:
+    enabled: true
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

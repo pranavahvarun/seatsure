@@ -1,0 +1,31 @@
+# SeatSure local stack.  Start: docker compose up -d   Stop: docker compose down   Wipe data: docker compose down -v
+# Week 2 adds Redpanda (Kafka) here.
+services:
+  postgres:
+    image: postgres:16
+    container_name: seatsure-postgres
+    environment:
+      POSTGRES_USER: seatsure
+      POSTGRES_PASSWORD: seatsure
+      POSTGRES_DB: seatsure
+    ports:
+      - "5433:5432"            # 5432 is taken by a Windows Postgres on this PC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seatsure"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    container_name: seatsure-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:

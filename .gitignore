@@ -1,0 +1,16 @@
+# build output
+target/
+# IntelliJ
+.idea/
+*.iml
+# personal study material (not part of the project)
+learning/
+# OS / misc
+.DS_Store
+Thumbs.db
+*.log
+.env
+# Terraform (Week 3)
+.terraform/
+*.tfstate
+*.tfstate.*

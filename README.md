@@ -1,0 +1,37 @@
+# SeatSure
+
+A high-concurrency seat booking service: thousands of users try to book the same seats at once, and SeatSure guarantees **no overselling**, **no double booking on retries**, and **automatic release of abandoned holds**.
+
+**Stack:** Java 21 · Spring Boot 3 · PostgreSQL 16 · Redis · Kafka (Redpanda) · Flyway · Docker Compose · GitHub Actions · Terraform · AWS
+
+> Work in progress. Design: [`docs/SeatSure Design.pdf`](docs/SeatSure%20Design.pdf)
+
+## Run locally
+
+Requirements: JDK 21, Docker Desktop.
+
+```bash
+docker compose up -d          # Postgres (port 5433) + Redis (6379)
+# run SeatSureApplication from your IDE, or: ./mvnw spring-boot:run
+```
+
+- API docs (Swagger UI): http://localhost:8080/swagger-ui.html
+- Health: http://localhost:8080/actuator/health
+
+## API (so far)
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/events` | list events |
+| GET | `/events/{id}` | one event (404 if missing) |
+| GET | `/events/{id}/seats` | seat map with available / held / booked counts |
+
+## Progress
+
+- [x] Week 1 · Step 1: project skeleton, schema (Flyway), demo event with 500 seats, seat map API
+- [ ] Step 2: seat holds (atomic conditional update), release, expiry job
+- [ ] Step 3: confirm booking with idempotency key
+- [ ] Step 4: concurrency test: 1,000 parallel holds, 0 oversells
+- [ ] Week 2: Redis rate limit + cache, outbox → Kafka → notification worker
+- [ ] Week 3: GitHub Actions CI/CD, Terraform → AWS, metrics + Grafana
+- [ ] Week 4: k6 load tests, locking strategy comparison, failure drills
