@@ -1,0 +1,13 @@
+seatsure:
+  hold:
+    expiry-interval-ms: 3600000   # tests trigger expiry by hand, so the background job stays out of the way
+  payment:
+    min-latency-ms: 5
+    max-latency-ms: 15
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 30       # enough connections for the concurrency tests
+logging:
+  level:
+    org.hibernate.SQL: warn

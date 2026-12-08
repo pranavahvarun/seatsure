@@ -9,8 +9,13 @@ import java.util.TimeZone;
 @SpringBootApplication
 @EnableScheduling            // turns on @Scheduled jobs (the hold-expiry job)
 public class SeatSureApplication {
+
+    static {
+        // Servers run in UTC. Done when the class loads, so tests get it too.
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+    }
+
     public static void main(String[] args) {
-        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));   // servers run in UTC
         SpringApplication.run(SeatSureApplication.class, args);
     }
 }

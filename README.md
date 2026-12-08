@@ -12,7 +12,7 @@ Requirements: JDK 21, Docker Desktop.
 
 ```bash
 docker compose up -d          # Postgres (port 5433) + Redis (6379)
-# run SeatSureApplication from your IDE, or: ./mvnw spring-boot:run
+# run SeatSureApplication from your IDE, or: mvn spring-boot:run
 ```
 
 - API docs (Swagger UI): http://localhost:8080/swagger-ui.html
@@ -35,12 +35,26 @@ Holds are **all-or-nothing**: one atomic `UPDATE … WHERE status = 'AVAILABLE'`
 
 Confirming is **idempotent**: the `Idempotency-Key` header is stored with a `UNIQUE` constraint, the hold row is locked during checkout, and a retry returns the original booking instead of charging again. Payment is simulated (configurable latency and failure rate). The seat update, hold status, booking row and a `BookingConfirmed` **outbox** event are written in one transaction, ready to be published to Kafka.
 
+## Proven by tests
+
+14 automated tests run against a **real PostgreSQL 16** started in Docker by Testcontainers (`src/test`). Concurrency tests release all threads at the same instant through a starting gate:
+
+| Scenario | Result |
+|---|---|
+| 200 users grab the **same seat** at the same instant | **1 winner, 199 conflicts, 0 oversold** |
+| **1,000 requests** for random seats out of 500 (436 distinct seats wanted) | **436 holds, 436 seats held, 0 oversold** |
+| 150 overlapping 2-seat holds | 13 complete holds, **0 partial** (all-or-nothing) |
+| **50 parallel retries** of one checkout with the same `Idempotency-Key` | **1 booking, 1 outbox event, 49 replays** |
+| 20 parallel confirms of one hold with different keys | 1 booking, 19 conflicts |
+
+Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
+
 ## Progress
 
 - [x] Week 1 · Step 1: project skeleton, schema (Flyway), demo event with 500 seats, seat map API
 - [x] Step 2: seat holds (atomic conditional update), release, expiry job
 - [x] Step 3: confirm booking with idempotency key + outbox event
-- [ ] Step 4: concurrency test: 1,000 parallel holds, 0 oversells
+- [x] Step 4: Testcontainers integration tests: 1,000 concurrent requests, 0 oversells; 50 parallel retries, 1 booking
 - [ ] Week 2: Redis rate limit + cache, outbox → Kafka → notification worker
 - [ ] Week 3: GitHub Actions CI/CD, Terraform → AWS, metrics + Grafana
 - [ ] Week 4: k6 load tests, locking strategy comparison, failure drills
