@@ -1,0 +1,36 @@
+#!/bin/bash
+# First-boot setup for the SeatSure server. Log: /var/log/cloud-init-output.log
+set -euxo pipefail
+
+# 2 GB swap as a safety net for the small instance
+fallocate -l 2G /swapfile
+chmod 600 /swapfile
+mkswap /swapfile
+swapon /swapfile
+echo '/swapfile none swap sw 0 0' >> /etc/fstab
+
+# Docker + the compose plugin
+dnf install -y docker
+systemctl enable --now docker
+usermod -aG docker ec2-user
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# App files
+mkdir -p /opt/seatsure
+cat > /opt/seatsure/compose.yaml <<'COMPOSE'
+${compose}
+COMPOSE
+cat > /opt/seatsure/.env <<'DOTENV'
+DB_PASSWORD=${db_password}
+DOTENV
+chmod 600 /opt/seatsure/.env
+
+# Start the stack (retry in case an image pull fails on a slow network)
+cd /opt/seatsure
+for i in $(seq 1 10); do
+  docker compose up -d && break
+  sleep 30
+done

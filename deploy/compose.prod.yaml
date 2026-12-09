@@ -1,0 +1,80 @@
+# SeatSure on the AWS server. Same stack as compose.yaml, but:
+#  - the apps run from images published by CI (ghcr.io), nothing is built here
+#  - only the API (8080) is reachable from outside; Postgres, Redis and Kafka stay private
+#  - memory is capped so everything fits on a 2 GB t3.small
+# DB_PASSWORD comes from the .env file next to this one (written by Terraform).
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: seatsure
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: seatsure
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U seatsure"]
+      interval: 5s
+      retries: 20
+    mem_limit: 256m
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    command: ["redis-server", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    mem_limit: 96m
+    restart: unless-stopped
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.1.1
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=400M
+      - --reserve-memory=0M
+      - --overprovisioned
+      - --kafka-addr=internal://0.0.0.0:9092
+      - --advertise-kafka-addr=internal://redpanda:9092
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 5s
+      retries: 30
+    mem_limit: 512m
+    restart: unless-stopped
+
+  booking-api:
+    image: ghcr.io/pranavahvarun/seatsure-booking-api:latest
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/seatsure
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      KAFKA_BOOTSTRAP: redpanda:9092
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+    mem_limit: 512m
+    restart: unless-stopped
+
+  notification-worker:
+    image: ghcr.io/pranavahvarun/seatsure-notification-worker:latest
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/seatsure
+      DB_PASSWORD: ${DB_PASSWORD}
+      KAFKA_BOOTSTRAP: redpanda:9092
+    depends_on:
+      postgres: { condition: service_healthy }
+      redpanda: { condition: service_healthy }
+    mem_limit: 384m
+    restart: unless-stopped
+
+volumes:
+  pgdata:
