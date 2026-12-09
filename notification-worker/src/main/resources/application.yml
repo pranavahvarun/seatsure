@@ -10,6 +10,7 @@ spring:
     password: ${DB_PASSWORD:seatsure}
     hikari:
       schema: notifications         # every connection uses the notifications schema by default
+      connection-timeout: 2000      # fail fast; KafkaErrorConfig retries until Postgres is back
   flyway:
     schemas: notifications
     default-schema: notifications

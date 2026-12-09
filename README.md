@@ -116,6 +116,31 @@ no retry logic, and the rule "only change it if it's still available" is visible
 An earlier single-run version of this test showed the atomic strategy as slowest (784 req/s) only because it ran
 first on a cold JVM; warming up and rotating the order removed that bias.
 
+## Failure drills
+
+Steady traffic of 10 bookings/s for 3 minutes; one component is stopped for ~60 s mid-run, then started again
+([`drills/`](drills)). After each run, a consistency check compares bookings, booked seats, notifications and the outbox.
+
+| Drill | What users saw | Data after recovery |
+|---|---|---|
+| Redis down | All 1,800 bookings succeeded; p95 rose to ~280 ms (200 ms Redis timeout, then fail-open) | 1,800 = 1,800 seats = 1,800 notified |
+| Kafka down | All 1,800 succeeded, no slowdown (p95 82 ms); ~600 events waited in the outbox, drained in seconds | 1,800 notified, 0 duplicates |
+| Worker down | All 1,801 succeeded, no slowdown; events waited in Kafka, worker resumed from its committed offset | 1,801 notified, 0 duplicates |
+| Postgres down | Bookings fail while it's down (expected); the service recovers by itself | consistent, 0 duplicates |
+
+The drills surfaced two real bugs, both fixed:
+
+| Problem | Before | After |
+|---|---|---|
+| API hung while Postgres was down (HikariCP waited 30 s for a connection; all 200 Tomcat threads stuck) | 451 requests timed out at 10 s, p95 = 10 s | 609 clean `503 Service Unavailable` + `Retry-After`, p95 = 2 s, 0 timeouts |
+| Worker sent valid events to the dead-letter topic when Postgres was briefly down while it had a backlog | 301 bookings, **298 notified, 3 lost** to the DLT | 301 bookings, **301 notified**, 0 new DLT messages |
+
+Fixes: a 2 s connection timeout, a `503` handler for "database unreachable", and a worker error handler that retries
+database outages every 2 s until Postgres is back, while still sending genuinely broken messages to the DLT.
+
+During the Kafka drill the worker also logged ~23 duplicate deliveries/s right after the restart (the relay re-sent
+part of an in-flight batch, as at-least-once delivery allows); the `processed_event` check discarded them all.
+
 ## Proven by tests
 
 Integration tests run against a **real PostgreSQL 16, Redis 7 and Redpanda (Kafka)** started in Docker by Testcontainers (`src/test`). Concurrency tests release all threads at the same instant through a starting gate:
@@ -149,4 +174,4 @@ Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 - [x] Prometheus metrics and a Grafana dashboard
 - [x] k6 flash-sale load test: ~1,200 req/s, 0 errors, 0 oversold
 - [x] Locking strategy comparison (atomic UPDATE vs pessimistic vs optimistic)
-- [ ] Failure drills
+- [x] Failure drills (Redis, Kafka, worker, Postgres) and the two bugs they exposed

@@ -2,10 +2,14 @@ package com.seatsure.common;
 
 import com.seatsure.payment.PaymentFailedException;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.TransactionException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -17,6 +21,8 @@ import java.time.Instant;
 /** Turns exceptions into consistent JSON errors instead of stack traces. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ApiError> notFound(NotFoundException ex, HttpServletRequest req) {
@@ -47,6 +53,23 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> duplicate(DataIntegrityViolationException ex, HttpServletRequest req) {
         return build(HttpStatus.CONFLICT, "duplicate request: this was already processed", req);
+    }
+
+    /**
+     * Database trouble. If Postgres is unreachable, say so honestly with 503 + Retry-After
+     * (clients and load balancers know to retry) instead of a generic 500.
+     */
+    @ExceptionHandler({DataAccessException.class, TransactionException.class})
+    public ResponseEntity<ApiError> database(Exception ex, HttpServletRequest req) {
+        if (DatabaseErrors.isUnavailable(ex)) {
+            log.warn("database unavailable: {} {}", req.getMethod(), req.getRequestURI());
+            ApiError body = new ApiError(503, "Service Unavailable",
+                    "the booking database is temporarily unavailable; please retry shortly",
+                    req.getRequestURI(), Instant.now());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).header("Retry-After", "5").body(body);
+        }
+        log.error("unexpected database error on {} {}", req.getMethod(), req.getRequestURI(), ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "unexpected error", req);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
