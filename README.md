@@ -96,6 +96,26 @@ k6 run loadtest/flash-sale.js
 docker exec -i seatsure-postgres psql -U seatsure -d seatsure < loadtest/verify.sql
 ```
 
+## Locking strategy comparison
+
+[`LockingStrategyComparisonIT`](src/test/java/com/seatsure/hold/LockingStrategyComparisonIT.java) runs the same
+flash sale (2,000 buyers, 64 concurrent, seat pairs from 200 hot seats) against three ways of preventing double
+booking. The JVM is warmed up first and the strategies run in all 6 orders; values are medians of 6 runs.
+
+| Strategy | How it works | req/s | p50 | p99 |
+|---|---|---|---|---|
+| **Atomic UPDATE** (used) | `UPDATE ... WHERE status = 'AVAILABLE'`, check and write in one statement | 2,405 | 23.3 ms | 87.6 ms |
+| Pessimistic | `SELECT ... FOR UPDATE` (rows locked in id order, no deadlocks), then update | 2,343 | 22.8 ms | 97.6 ms |
+| Optimistic | read, then `UPDATE ... WHERE version = ?`; a version conflict becomes 409 | 2,462 | 22.3 ms | 88.3 ms |
+
+All three were correct in all 18 runs (0 oversold, all-or-nothing). Throughput is within about 5%, because every
+request is dominated by the same work (insert the hold, wait on the hot rows). Pessimistic has the worst tail
+latency, since buyers queue behind row locks. SeatSure keeps the atomic UPDATE: one round trip, no entity loading,
+no retry logic, and the rule "only change it if it's still available" is visible in a single SQL statement.
+
+An earlier single-run version of this test showed the atomic strategy as slowest (784 req/s) only because it ran
+first on a cold JVM; warming up and rotating the order removed that bias.
+
 ## Proven by tests
 
 Integration tests run against a **real PostgreSQL 16, Redis 7 and Redpanda (Kafka)** started in Docker by Testcontainers (`src/test`). Concurrency tests release all threads at the same instant through a starting gate:
@@ -128,4 +148,5 @@ Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 - [x] Deployed to AWS EC2 with Terraform
 - [x] Prometheus metrics and a Grafana dashboard
 - [x] k6 flash-sale load test: ~1,200 req/s, 0 errors, 0 oversold
-- [ ] Locking strategy comparison, failure drills
+- [x] Locking strategy comparison (atomic UPDATE vs pessimistic vs optimistic)
+- [ ] Failure drills

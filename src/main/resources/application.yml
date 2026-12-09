@@ -52,6 +52,7 @@ seatsure:
   hold:
     ttl: 5m                    # how long seats stay held while the user pays
     expiry-interval-ms: 5000   # how often the expiry job runs
+    locking: ATOMIC_UPDATE     # ATOMIC_UPDATE | PESSIMISTIC | OPTIMISTIC (see LockingStrategyComparisonIT)
   payment:
     failure-rate: 0.0          # 0.0 = never fail; set e.g. 0.2 to simulate 20% declined payments
     min-latency-ms: 20         # simulated gateway delay

@@ -43,4 +43,12 @@ public class Seat {
     public BigDecimal getPrice() { return price; }
     public SeatStatus getStatus() { return status; }
     public UUID getHoldId() { return holdId; }
+
+    public boolean isAvailable() { return status == SeatStatus.AVAILABLE; }
+
+    /** Used by the pessimistic and optimistic strategies; Hibernate bumps version on flush. */
+    public void holdFor(UUID holdId) {
+        this.status = SeatStatus.HELD;
+        this.holdId = holdId;
+    }
 }

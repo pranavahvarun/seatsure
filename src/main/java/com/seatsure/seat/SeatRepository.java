@@ -17,6 +17,13 @@ public interface SeatRepository extends JpaRepository<Seat, Long> {
 
     long countByEventIdAndIdIn(Long eventId, Collection<Long> ids);
 
+    List<Seat> findByEventIdAndIdIn(Long eventId, Collection<Long> ids);
+
+    /** Pessimistic strategy: lock the rows. ORDER BY id makes every transaction lock in the same order, so no deadlocks. */
+    @Query(value = "SELECT * FROM seat WHERE event_id = :eventId AND id IN (:seatIds) ORDER BY id FOR UPDATE",
+           nativeQuery = true)
+    List<Seat> lockForUpdate(@Param("eventId") long eventId, @Param("seatIds") Collection<Long> seatIds);
+
     /**
      * THE core of SeatSure: one atomic statement. The check (status = 'AVAILABLE') and the change
      * happen together, so two users can never both win the same seat. Returns how many rows changed.
