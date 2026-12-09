@@ -6,7 +6,10 @@ A high-concurrency seat booking service: thousands of users try to book the same
 
 **Stack:** Java 21 · Spring Boot 3 · PostgreSQL 16 · Redis · Kafka (Redpanda) · Flyway · Docker Compose · GitHub Actions · Terraform · AWS
 
-> Work in progress. Design: [`docs/SeatSure Design.pdf`](docs/SeatSure%20Design.pdf)
+**Live demo:** [Swagger UI](http://52.65.93.211:8080/swagger-ui.html) · `curl http://52.65.93.211:8080/events/1`
+(AWS EC2, Sydney; the demo may be paused at times.)
+
+Design: [`docs/SeatSure Design.pdf`](docs/SeatSure%20Design.pdf)
 
 ## Run locally
 
@@ -52,6 +55,23 @@ booking-api ──(same DB transaction)──► outbox table ──relay──�
                                                                                           └► booking-events-dlt (poison messages)
 ```
 
+## Deploy to AWS
+
+Infrastructure is defined in [`infra/`](infra) with Terraform: one EC2 instance (t3.small, Amazon Linux 2023,
+encrypted gp3 disk, IMDSv2), a security group (API open, SSH only from one IP), an SSH key pair and an Elastic IP.
+On first boot the instance installs Docker and starts [`deploy/compose.prod.yaml`](deploy/compose.prod.yaml),
+which runs the images CI publishes to GitHub Container Registry. Postgres, Redis and Kafka are not exposed.
+
+```bash
+cd infra
+echo 'my_ip_cidr = "<your-ip>/32"' > terraform.tfvars
+terraform init && terraform apply     # prints api_url, swagger_url, ssh_command
+terraform destroy                     # removes everything
+```
+
+Update the running server to the latest images: `ssh` in, then
+`cd /opt/seatsure && sudo docker compose pull && sudo docker compose up -d`.
+
 ## Proven by tests
 
 Integration tests run against a **real PostgreSQL 16, Redis 7 and Redpanda (Kafka)** started in Docker by Testcontainers (`src/test`). Concurrency tests release all threads at the same instant through a starting gate:
@@ -79,6 +99,8 @@ Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 - [x] Testcontainers integration tests: 1,000 concurrent requests, 0 oversells; 50 parallel retries, 1 booking
 - [x] Redis token-bucket rate limiter and seat-map cache
 - [x] Outbox relay to Kafka (Redpanda), notification worker with dedup and a dead-letter topic
-- [x] CI on GitHub Actions
-- [ ] Docker images, Terraform on AWS, Prometheus and Grafana
+- [x] CI on GitHub Actions; images published to GHCR
+- [x] Docker images and full-stack Docker Compose
+- [x] Deployed to AWS EC2 with Terraform
+- [ ] Prometheus and Grafana
 - [ ] k6 load tests, locking strategy comparison, failure drills
