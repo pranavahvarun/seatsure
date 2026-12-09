@@ -1,4 +1,4 @@
-# SeatSure
+# SeatSure v1
 
 [![CI](https://github.com/pranavahvarun/seatsure/actions/workflows/ci.yml/badge.svg)](https://github.com/pranavahvarun/seatsure/actions/workflows/ci.yml)
 
@@ -10,6 +10,8 @@ A high-concurrency seat booking service: thousands of users try to book the same
 (AWS EC2, Sydney; the demo may be paused at times.)
 
 Design: [`docs/SeatSure Design.pdf`](docs/SeatSure%20Design.pdf)
+
+![SeatSure v1 architecture](docs/images/architecture.png)
 
 ## Run locally
 
@@ -24,7 +26,7 @@ docker compose up -d          # Postgres (5433), Redis (6379), Redpanda/Kafka (1
 - API docs (Swagger UI): http://localhost:8080/swagger-ui.html
 - Health: http://localhost:8080/actuator/health
 
-## API (so far)
+## API
 
 | Method | Path | Description |
 |---|---|---|
@@ -56,6 +58,8 @@ booking-api ──(same DB transaction)──► outbox table ──relay──�
 ```
 
 ## Deploy to AWS
+
+![SeatSure v1 build and deployment](docs/images/deployment.png)
 
 Infrastructure is defined in [`infra/`](infra) with Terraform: one EC2 instance (t3.small, Amazon Linux 2023,
 encrypted gp3 disk, IMDSv2), a security group (API open, SSH only from one IP), an SSH key pair and an Elastic IP.
@@ -137,6 +141,8 @@ The drills surfaced two real bugs, both fixed:
 
 Fixes: a 2 s connection timeout, a `503` handler for "database unreachable", and a worker error handler that retries
 database outages every 2 s until Postgres is back, while still sending genuinely broken messages to the DLT.
+
+![Kafka drill: outbox backlog and duplicate deliveries discarded](docs/images/drill-kafka-outage.png)
 
 During the Kafka drill the worker also logged ~23 duplicate deliveries/s right after the restart (the relay re-sent
 part of an in-flight batch, as at-least-once delivery allows); the `processed_event` check discarded them all.

@@ -16,3 +16,5 @@ Thumbs.db
 *.tfstate.*
 *.tfvars
 crash.log
+# personal notes and guides (not part of the project)
+Infos/
