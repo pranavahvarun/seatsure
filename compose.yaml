@@ -1,7 +1,8 @@
 # SeatSure local stack.
 #   Infrastructure only (run the apps from IntelliJ):  docker compose up -d
 #   Everything, apps included:                          docker compose --profile app up -d --build
-#   Stop: docker compose --profile app down             Wipe data: add -v
+#   Plus Prometheus + Grafana (http://localhost:3000):  docker compose --profile app --profile monitoring up -d --build
+#   Stop: docker compose --profile app --profile monitoring down             Wipe data: add -v
 services:
   postgres:
     image: postgres:16
@@ -81,6 +82,32 @@ services:
       redpanda: { condition: service_healthy }
     mem_limit: 384m
     restart: unless-stopped
+
+  # ---- metrics (only started with --profile monitoring) ----
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: seatsure-prometheus
+    profiles: ["monitoring"]
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    container_name: seatsure-grafana
+    profiles: ["monitoring"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"        # local only: open dashboards without logging in
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/seatsure.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   pgdata:

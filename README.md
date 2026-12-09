@@ -72,6 +72,30 @@ terraform destroy                     # removes everything
 Update the running server to the latest images: `ssh` in, then
 `cd /opt/seatsure && sudo docker compose pull && sudo docker compose up -d`.
 
+## Load test (k6)
+
+Flash sale on a laptop (full stack in Docker Compose): for 60 s, 200 seat-map reads/s plus up to
+200 concurrent buyers grabbing random seat pairs and paying ([`loadtest/flash-sale.js`](loadtest/flash-sale.js)).
+
+| Metric | Result |
+|---|---|
+| Throughput | **72,765 requests in 60 s (~1,200 req/s)**, 0 errors |
+| p95 latency | seat map **66 ms** · hold **318 ms** · confirm **154 ms** |
+| Contention | 60,420 hold attempts lost with 409 (seat already taken) |
+| Correctness | 214 bookings = 428 seats booked, **0 oversold, 0 booked seats without a booking**, money taken = value of booked seats (Rs. 124,600) |
+| Cache | ~95% of seat-map reads served from Redis |
+
+The remaining 72 seats are isolated single seats: every buyer wanted two neighbours, so those can't be sold as pairs.
+
+Reproduce:
+
+```bash
+docker compose --profile app --profile monitoring up -d --build   # Grafana on http://localhost:3000
+docker exec -i seatsure-postgres psql -U seatsure -d seatsure < loadtest/reset.sql
+k6 run loadtest/flash-sale.js
+docker exec -i seatsure-postgres psql -U seatsure -d seatsure < loadtest/verify.sql
+```
+
 ## Proven by tests
 
 Integration tests run against a **real PostgreSQL 16, Redis 7 and Redpanda (Kafka)** started in Docker by Testcontainers (`src/test`). Concurrency tests release all threads at the same instant through a starting gate:
@@ -102,5 +126,6 @@ Run them: `mvn test` (Docker must be running), or *Run All Tests* in your IDE.
 - [x] CI on GitHub Actions; images published to GHCR
 - [x] Docker images and full-stack Docker Compose
 - [x] Deployed to AWS EC2 with Terraform
-- [ ] Prometheus and Grafana
-- [ ] k6 load tests, locking strategy comparison, failure drills
+- [x] Prometheus metrics and a Grafana dashboard
+- [x] k6 flash-sale load test: ~1,200 req/s, 0 errors, 0 oversold
+- [ ] Locking strategy comparison, failure drills

@@ -2,6 +2,8 @@ package com.seatsure.worker;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,10 +28,14 @@ public class NotificationService {
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper json;
+    private final Counter sent;
+    private final Counter duplicates;
 
-    public NotificationService(JdbcTemplate jdbc, ObjectMapper json) {
+    public NotificationService(JdbcTemplate jdbc, ObjectMapper json, MeterRegistry metrics) {
         this.jdbc = jdbc;
         this.json = json;
+        this.sent = Counter.builder("seatsure.notifications").tag("result", "sent").register(metrics);
+        this.duplicates = Counter.builder("seatsure.notifications").tag("result", "duplicate").register(metrics);
     }
 
     /** Returns true if a notification was sent, false if this was a duplicate. */
@@ -42,6 +48,7 @@ public class NotificationService {
         int fresh = jdbc.update("INSERT INTO processed_event (event_id) VALUES (?) ON CONFLICT DO NOTHING", eventId);
         if (fresh == 0) {
             log.info("duplicate event {} ignored", eventId);
+            duplicates.increment();
             return false;
         }
         if (!"BookingConfirmed".equals(type)) {
@@ -60,6 +67,7 @@ public class NotificationService {
                 INSERT INTO notification (event_id, booking_id, user_id, channel, message)
                 VALUES (?, ?, ?, 'EMAIL', ?)""", eventId, bookingId, userId, text);
         log.info("EMAIL to {}: {}", userId, text);
+        sent.increment();
         return true;
     }
 }

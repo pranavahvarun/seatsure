@@ -1,0 +1,14 @@
+# Prometheus pulls metrics from both apps every 5 seconds (inside the Docker network).
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: booking-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["booking-api:8080"]
+
+  - job_name: notification-worker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["notification-worker:8081"]

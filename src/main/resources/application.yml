@@ -36,7 +36,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus   # Prometheus scrapes /actuator/prometheus
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true      # lets Grafana compute p50/p95/p99 latency
 
 springdoc:
   swagger-ui:

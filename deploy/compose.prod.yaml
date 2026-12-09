@@ -55,6 +55,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       REDIS_HOST: redis
       KAFKA_BOOTSTRAP: redpanda:9092
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,info   # don't publish /actuator/prometheus to the internet
     ports:
       - "8080:8080"
     depends_on:
